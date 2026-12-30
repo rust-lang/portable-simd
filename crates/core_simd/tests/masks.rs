@@ -94,6 +94,18 @@ macro_rules! test_mask_api {
 
             #[test]
             #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test)]
+            fn partial_ord_matches_bool() {
+                for a in 0..16 {
+                    for b in 0..16 {
+                        let a = Mask::<$type, 4>::from_bitmask(a);
+                        let b = Mask::<$type, 4>::from_bitmask(b);
+                        assert_eq!(a.partial_cmp(&b), a.to_array().partial_cmp(&b.to_array()));
+                    }
+                }
+            }
+
+            #[test]
+            #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test)]
             fn set_and_test() {
                 let values = [true, false, false, true, false, false, true, false];
                 let mut mask = Mask::<$type, 8>::splat(false);

@@ -517,13 +517,16 @@ where
     }
 }
 
+/// Lexicographic order with `false < true`, like `[bool; N]`.
 impl<T, const N: usize> PartialOrd for Mask<T, N>
 where
     T: MaskElement + PartialOrd,
 {
     #[inline]
     fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
-        self.0.partial_cmp(&other.0)
+        // `true` is stored as -1 and `false` as 0, the opposite of the order of `bool`,
+        // so compare the stored integers with the operands swapped.
+        other.0.partial_cmp(&self.0)
     }
 }
 
