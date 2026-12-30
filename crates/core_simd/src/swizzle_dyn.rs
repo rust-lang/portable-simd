@@ -74,7 +74,14 @@ impl<const N: usize> Simd<u8, N> {
 
                 // x86, x86-64
                 #[cfg(target_feature = "ssse3")]
-                16 => transize(x86::_mm_shuffle_epi8, self, zeroing_idxs(idxs)),
+                16 => {
+                    use crate::simd::num::SimdUint;
+                    // PSHUFB uses the low nibble and zeroes bytes with the high bit set.
+                    // Saturating addition preserves the low nibble for 0..16 and sets
+                    // the high bit for every out-of-range index.
+                    let control = idxs.saturating_add(Simd::splat(0x70));
+                    transize(x86::_mm_shuffle_epi8, self, control)
+                }
                 #[cfg(all(target_feature = "avx512vl", target_feature = "avx512vbmi"))]
                 32 => {
                     let swizzler = |bytes, idxs| {
@@ -340,15 +347,4 @@ unsafe fn transize<T, const N: usize>(
 ) -> Simd<u8, N> {
     // SAFETY: Same obligation to use this function as to use mem::transmute_copy.
     unsafe { mem::transmute_copy(&f(mem::transmute_copy(&a), mem::transmute_copy(&b))) }
-}
-
-/// Make indices that yield 0 for x86
-#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
-#[allow(unused)]
-#[inline(always)]
-fn zeroing_idxs<const N: usize>(idxs: Simd<u8, N>) -> Simd<u8, N> {
-    // Adding this sets the high bit for indices N..=127, while PSHUFB ignores
-    // the other changed bits. The OR preserves the high bit for indices 128..=255.
-    let zeroing_bits = idxs + Simd::splat((127 - N + 1) as u8);
-    idxs | zeroing_bits
 }
