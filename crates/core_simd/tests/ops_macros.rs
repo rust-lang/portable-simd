@@ -278,7 +278,25 @@ macro_rules! impl_signed_tests {
 
             impl_common_integer_tests! { Vector, Scalar }
 
+            #[test]
+            #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+            fn saturating_abs_boundaries() {
+                let values = [Scalar::MIN, Scalar::MIN + 1, -1, 0, 1, Scalar::MAX];
+                assert_eq!(
+                    Vector::from_array(values).saturating_abs().to_array(),
+                    values.map(Scalar::saturating_abs),
+                );
+            }
+
             test_helpers::test_lanes! {
+                fn saturating_abs<const LANES: usize>() {
+                    test_helpers::test_unary_elementwise(
+                        &Vector::<LANES>::saturating_abs,
+                        &Scalar::saturating_abs,
+                        &|_| true,
+                    );
+                }
+
                 fn neg<const LANES: usize>() {
                     test_helpers::test_unary_elementwise(
                         &<Vector::<LANES> as core::ops::Neg>::neg,

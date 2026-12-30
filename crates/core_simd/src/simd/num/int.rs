@@ -274,10 +274,15 @@ macro_rules! impl_trait {
 
             #[inline]
             fn saturating_abs(self) -> Self {
-                // arith shift for -1 or 0 mask based on sign bit, giving 2s complement
-                const SHR: $ty = <$ty>::BITS as $ty - 1;
-                let m = self >> Simd::splat(SHR);
-                (self^m).saturating_sub(m)
+                if <$ty>::BITS <= 16 {
+                    // Many targets have native saturating subtraction for narrow lanes.
+                    let sign = self.is_negative().to_simd();
+                    (self ^ sign).saturating_sub(sign)
+                } else {
+                    // Only MIN is still negative after abs. Adding -1 wraps it to MAX.
+                    let abs = self.abs();
+                    abs + abs.is_negative().to_simd()
+                }
             }
 
             #[inline]
