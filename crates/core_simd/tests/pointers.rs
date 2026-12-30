@@ -63,6 +63,27 @@ macro_rules! common_tests {
                     &|_, _| true,
                 );
             }
+
+            fn partial_eq<const LANES: usize>() {
+                fn check<const LANES: usize>(
+                    x: [*$constness u32; LANES],
+                    y: [*$constness u32; LANES],
+                ) {
+                    let (a, b) = (Simd::from_array(x), Simd::from_array(y));
+                    assert_eq!(a == b, x == y);
+                    assert_eq!(a != b, x != y);
+                }
+
+                test_helpers::test_1(&|x: [*$constness u32; LANES]| {
+                    check(x, x);
+                    for i in 0..LANES {
+                        let mut y = x;
+                        y[i] = y[i].wrapping_byte_add(1);
+                        check(x, y);
+                    }
+                    Ok(())
+                });
+            }
         }
     }
 }

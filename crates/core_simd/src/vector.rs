@@ -2,7 +2,7 @@ use core::intrinsics::simd::SimdAlign;
 
 use crate::simd::{
     Mask, MaskElement,
-    cmp::SimdPartialOrd,
+    cmp::{SimdPartialEq, SimdPartialOrd},
     num::SimdUint,
     ptr::{SimdConstPtr, SimdMutPtr},
 };
@@ -981,29 +981,15 @@ where
 {
     #[inline]
     fn eq(&self, other: &Self) -> bool {
-        // Safety: All SIMD vectors are SimdPartialEq, and the comparison produces a valid mask.
-        let mask = unsafe {
-            let tfvec: Simd<<T as SimdElement>::Mask, N> =
-                core::intrinsics::simd::simd_eq(*self, *other);
-            Mask::from_simd_unchecked(tfvec)
-        };
-
         // Two vectors are equal if all elements are equal when compared elementwise
-        mask.all()
+        T::vector_eq(*self, *other).all()
     }
 
     #[allow(clippy::partialeq_ne_impl)]
     #[inline]
     fn ne(&self, other: &Self) -> bool {
-        // Safety: All SIMD vectors are SimdPartialEq, and the comparison produces a valid mask.
-        let mask = unsafe {
-            let tfvec: Simd<<T as SimdElement>::Mask, N> =
-                core::intrinsics::simd::simd_ne(*self, *other);
-            Mask::from_simd_unchecked(tfvec)
-        };
-
         // Two vectors are non-equal if any elements are non-equal when compared elementwise
-        mask.any()
+        T::vector_ne(*self, *other).any()
     }
 }
 
@@ -1144,6 +1130,24 @@ where
 pub impl(self) unsafe trait SimdElement: Copy {
     /// The mask element type corresponding to this element type.
     type Mask: MaskElement;
+
+    /// Elementwise equality, used to implement `PartialEq` for `Simd`.
+    ///
+    /// The comparison intrinsics only accept numbers, so pointers override this and `vector_ne`.
+    #[doc(hidden)]
+    #[inline(always)] // avoids an extra call in debug builds
+    fn vector_eq<const N: usize>(a: Simd<Self, N>, b: Simd<Self, N>) -> Mask<Self::Mask, N> {
+        // Safety: `Self` is a number, and the comparison produces a valid mask.
+        unsafe { Mask::from_simd_unchecked(core::intrinsics::simd::simd_eq(a, b)) }
+    }
+
+    /// Elementwise inequality, used to implement `PartialEq` for `Simd`.
+    #[doc(hidden)]
+    #[inline(always)] // avoids an extra call in debug builds
+    fn vector_ne<const N: usize>(a: Simd<Self, N>, b: Simd<Self, N>) -> Mask<Self::Mask, N> {
+        // Safety: `Self` is a number, and the comparison produces a valid mask.
+        unsafe { Mask::from_simd_unchecked(core::intrinsics::simd::simd_ne(a, b)) }
+    }
 }
 
 // Safety: u8 is a valid SIMD element type, and is supported by this API
@@ -1219,6 +1223,16 @@ where
     T: core::ptr::Pointee<Metadata = ()>,
 {
     type Mask = isize;
+
+    #[inline]
+    fn vector_eq<const N: usize>(a: Simd<Self, N>, b: Simd<Self, N>) -> Mask<Self::Mask, N> {
+        a.simd_eq(b)
+    }
+
+    #[inline]
+    fn vector_ne<const N: usize>(a: Simd<Self, N>, b: Simd<Self, N>) -> Mask<Self::Mask, N> {
+        a.simd_ne(b)
+    }
 }
 
 // Safety: (thin) mut pointers are valid SIMD element types, and are supported by this API
@@ -1229,6 +1243,16 @@ where
     T: core::ptr::Pointee<Metadata = ()>,
 {
     type Mask = isize;
+
+    #[inline]
+    fn vector_eq<const N: usize>(a: Simd<Self, N>, b: Simd<Self, N>) -> Mask<Self::Mask, N> {
+        a.simd_eq(b)
+    }
+
+    #[inline]
+    fn vector_ne<const N: usize>(a: Simd<Self, N>, b: Simd<Self, N>) -> Mask<Self::Mask, N> {
+        a.simd_ne(b)
+    }
 }
 
 #[inline]
