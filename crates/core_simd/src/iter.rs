@@ -5,12 +5,12 @@ use core::{
 };
 
 macro_rules! impl_traits {
-    { $type:ty } => {
+    { $type:ty, $zero:literal } => {
         impl<const N: usize> Sum<Self> for Simd<$type, N>
         {
             #[inline]
             fn sum<I: Iterator<Item = Self>>(iter: I) -> Self {
-                iter.fold(Simd::splat(0 as $type), Add::add)
+                iter.fold(Simd::splat($zero), Add::add)
             }
         }
 
@@ -26,7 +26,7 @@ macro_rules! impl_traits {
         {
             #[inline]
             fn sum<I: Iterator<Item = &'a Self>>(iter: I) -> Self {
-                iter.fold(Simd::splat(0 as $type), Add::add)
+                iter.fold(Simd::splat($zero), Add::add)
             }
         }
 
@@ -40,15 +40,16 @@ macro_rules! impl_traits {
     }
 }
 
-impl_traits! { f32 }
-impl_traits! { f64 }
-impl_traits! { u8 }
-impl_traits! { u16 }
-impl_traits! { u32 }
-impl_traits! { u64 }
-impl_traits! { usize }
-impl_traits! { i8 }
-impl_traits! { i16 }
-impl_traits! { i32 }
-impl_traits! { i64 }
-impl_traits! { isize }
+// The neutral element of float addition is -0.0: `0.0 + -0.0` is `0.0`, but `-0.0 + x` is `x`.
+impl_traits! { f32, -0.0 }
+impl_traits! { f64, -0.0 }
+impl_traits! { u8, 0 }
+impl_traits! { u16, 0 }
+impl_traits! { u32, 0 }
+impl_traits! { u64, 0 }
+impl_traits! { usize, 0 }
+impl_traits! { i8, 0 }
+impl_traits! { i16, 0 }
+impl_traits! { i32, 0 }
+impl_traits! { i64, 0 }
+impl_traits! { isize, 0 }
